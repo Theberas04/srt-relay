@@ -187,6 +187,14 @@ CI doet daar `bash -n`, shellcheck én een `py_compile` overheen, en haalt in ee
 aparte stap alle bestanden écht van `raw.githubusercontent.com` op — anders merk je
 pas bij de gebruiker dat de downloadlijst niet compleet is.
 
+## Gerelateerde projecten
+
+De relay draait op MediaMTX. Dit zijn de projecten eromheen, als inspiratie en als alternatief; er is geen code van buiten overgenomen behalve de gebruikte bibliotheken.
+
+- [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) — de mediaserver onder deze relay (SRT, RTSP, WebRTC, RTMP).
+- [datarhei/restreamer](https://github.com/datarhei/restreamer) — compleet zelf-gehost streamingpakket met web-UI; het alternatief als je een kant-en-klare doos wilt.
+- [Haivision/srt](https://github.com/Haivision/srt) — de referentie-implementatie van SRT (libsrt) die hieronder ligt.
+
 ## Rechten
 
 Alle rechten voorbehouden. Wat van derden is blijft van derden: ffmpeg (LGPL/GPL)
