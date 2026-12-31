@@ -198,6 +198,28 @@
       </div>
     </div>
   </section>
+
+  <!-- streammanager -->
+  <section class="kaart">
+    <h2>5 · Streams beheren <span class="pil" id="pilBeheer">0 streams</span></h2>
+    <div class="onder" style="margin-bottom:12px">
+      Voeg een bron toe — een bestand uit de bibliotheek of een camera-URL — start en stop
+      hem, en controleer of de SRT-poort hem doorlaat. Alles vanuit dit bord bediend; de
+      streams blijven na een herstart bewaard.
+    </div>
+    <div class="rij">
+      <div><label for="beheerNaam">Naam (SRT-streamid)</label>
+        <input type="text" id="beheerNaam" placeholder="bijv. camera-voordeur"></div>
+      <div style="flex:2"><label for="beheerBron">Bron (bestand of URL)</label>
+        <input type="text" id="beheerBron" placeholder="/srv/streams/bronnen/proef.mp4 of rtsp://…"></div>
+      <div style="flex:0 0 120px"><label for="beheerPoort">SRT-poort</label>
+        <input type="number" id="beheerPoort" min="1" max="65535" placeholder="8890"></div>
+      <div style="flex:0 0 auto;display:flex;align-items:flex-end">
+        <button class="hoofd" id="knToevoegen">Toevoegen</button></div>
+    </div>
+    <div class="fout" id="beheerFout"></div>
+    <ul class="lijst" id="beheerlijst" style="margin-top:12px"></ul>
+  </section>
   <div class="voet">Alles lokaal op je eigen netwerk · gebouwd met ffmpeg en de standaardbibliotheek van Python</div>
 </div>
 
@@ -331,6 +353,7 @@ function tekenStaat(s){
 
   tekenBibliotheek(laatsteLijst || []);
   tekenLijst(i, laatsteLijst || []);
+  tekenBeheer(s);
 
   const bezig = s.render.bezig;
   $("#knBouw").disabled = bezig;
@@ -391,6 +414,39 @@ function tekenStaat(s){
   }
 }
 
+/* ---- streammanager ---- */
+function tekenBeheer(s){
+  const ul = $("#beheerlijst"); ul.innerHTML = "";
+  const streams = s.beheer || [];
+  $("#pilBeheer").textContent = streams.length + " stream" + (streams.length===1 ? "" : "s");
+  if(!streams.length){
+    ul.innerHTML = '<li><span class="meta">Nog geen streams toegevoegd.</span></li>';
+    return;
+  }
+  streams.forEach(st => {
+    const li = document.createElement("li");
+    const lamp = st.loopt ? '<span class="rond aan"></span>' : '<span class="rond"></span>';
+    let meta = `${st.loopt ? "loopt" : "gestopt"} · poort ${st.poort}`;
+    if(st.controle) meta += ` · controle: ${st.controle.ok ? "✓ " : "✗ "}${st.controle.tekst}`;
+    if(st.fout) meta += `<br><span style="color:var(--fout)">laatste fout: ${st.fout}</span>`;
+    li.innerHTML = `<span class="naam"><b>${lamp}${st.naam}</b>
+      <span class="meta">${st.bron} · <code>${st.srt}</code><br>${meta}</span></span>`;
+    const maak = (tekst, fn, rood) => { const k = document.createElement("button");
+      k.className = "mini" + (rood ? " rood" : ""); k.textContent = tekst; k.onclick = fn; return k; };
+    li.append(
+      maak(st.loopt ? "Stop" : "Start", () => beheerActie(st.loopt ? "stop" : "start", st.naam)),
+      maak("Controleer", () => beheerActie("controleer", st.naam)),
+      maak("✕", () => { if(confirm(`Stream “${st.naam}” verwijderen?`))
+        beheerActie("verwijder", st.naam); }, true));
+    ul.append(li);
+  });
+}
+async function beheerActie(actie, naam, extra){
+  const v = $("#beheerFout"); v.style.display = "none";
+  try{ await post("/api/beheer/" + actie, Object.assign({naam}, extra || {})); }
+  catch(e){ v.textContent = e.message; v.style.display = "block"; }
+}
+
 /* ---- velden ---- */
 function koppel(){
   const zend = () => zet({titel:$("#titel").value, crawl:$("#crawl").value,
@@ -410,6 +466,14 @@ function koppel(){
   $("#knStart").onclick = async () => { zeg("");
     try{ await post("/api/bouw"); await post("/api/start"); }catch(e){ zeg(e.message, true); } };
   $("#knStop").onclick = async () => { try{ await post("/api/stop"); }catch(e){ zeg(e.message, true); } };
+  $("#knToevoegen").onclick = async () => {
+    const naam = $("#beheerNaam").value.trim(), bron = $("#beheerBron").value.trim();
+    const poort = $("#beheerPoort").value ? parseInt($("#beheerPoort").value) : null;
+    const v = $("#beheerFout");
+    if(!naam || !bron){ v.textContent = "Vul een naam en een bron in."; v.style.display = "block"; return; }
+    await beheerActie("toevoegen", "", {naam, bron, poort});
+    if(v.style.display !== "block"){ $("#beheerNaam").value = ""; $("#beheerBron").value = ""; }
+  };
   const drop = $("#drop"), kiezer = $("#bestand");
   drop.onclick = () => kiezer.click();
   kiezer.onchange = () => { upload([...kiezer.files]); kiezer.value = ""; };

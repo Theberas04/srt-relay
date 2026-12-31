@@ -123,6 +123,43 @@ ffmpeg halverwege over de nieuwe inhoud (decodeerfouten) en valt de uitzending s
 
 ![kijkpagina op de telefoon](docs/img/kijkpagina-telefoon.png)
 
+## Streammanager
+
+Het bord heeft ook een eigen **streammanager**: op kaart *5 · Streams beheren*
+voeg je streams toe en bedien je ze — starten, stoppen, verwijderen en de
+SRT-poort controleren — zonder terminal. Per stream zie je of hij **loopt**, het
+**SRT-adres**, de **gebruikte poort** en de **laatste foutmelding**.
+
+- **Toevoegen**: een naam (de SRT-streamid), een bron (een bestand uit de
+  bibliotheek of een camera-URL) en desgewenst een eigen SRT-poort (standaard die
+  van de relay, `8890`).
+- **Starten**: het bord laat ffmpeg de bron naar de relay uitzenden — met `-re
+  -stream_loop -1` in echte tijd voor een bestand, met `-c copy`. Elke stream
+  houdt zijn eigen proces; stoppen beëindigt het netjes.
+- **Controleren**: een korte `ffprobe`-poging op het SRT-leesadres vertelt of de
+  poort de stream doorlaat (met een UDP-sonde als terugval), en het resultaat
+  staat meteen in de lijst.
+- De streams staan in `/srv/streams/werk/streams.json` en blijven na een
+  herstart van het bord bewaard.
+
+Zonder browser kan het ook, met dezelfde module op de opdrachtregel:
+
+```bash
+python3 dashboard/streambeheer.py --lijst
+python3 dashboard/streambeheer.py --toevoegen camera1 rtsp://192.168.1.10:554/beeld
+python3 dashboard/streambeheer.py --start camera1
+python3 dashboard/streambeheer.py --controleer camera1
+python3 dashboard/streambeheer.py --stop camera1
+python3 dashboard/streambeheer.py --verwijder camera1
+```
+
+**Waarom dit eigen werk is.** De streammanager is zelf geschreven op dezelfde
+bouwstenen als de rest van het bord: ffmpeg zendt uit, de relay-instellingen
+komen uit de eigen hub, en er wordt geen enkel pakket van buiten aangeroepen.
+Alleen de indeling — een web-UI waarin je streams beheert — is vergeleken met wat
+datarhei/restreamer doet; er is geen regel code, tekst of asset daaruit
+overgenomen.
+
 ## Beheer in de container
 
 ```bash
@@ -150,6 +187,10 @@ curl -N   http://192.168.1.50:8080/beeldstroom/mijnstream   # beeldstroom (MJPEG
 Het bord gebruikt dezelfde API (`/api/staat`, `/api/bouw`, `/api/start`,
 `/api/stop`, `/api/instellingen`, `/api/upload`) met HTTP Basic-authenticatie.
 
+De streammanager heeft daar zijn eigen paden bij: `/api/beheer` (de lijst),
+`/api/beheer/toevoegen`, `/api/beheer/start`, `/api/beheer/stop`,
+`/api/beheer/verwijder` en `/api/beheer/controleer` (de SRT-poort testen).
+
 ## Hoe het in elkaar zit
 
 ```
@@ -160,6 +201,8 @@ hub/srtkanaal.py   de SRT-koppeling: ctypes op de systeem-libsrt (geen pip nodig
 hub/tssplit.py     eigen MPEG-TS-ontleder + HLS-segmentering op keyframes
 dashboard/streams.py      de ffmpeg-opdracht: bibliotheek, formaat, titel, tijdcode
 dashboard/uitzendbord.py  het bord zelf (alleen de standaardbibliotheek)
+dashboard/streambeheer.py de streammanager: streams toevoegen, starten, stoppen,
+                          verwijderen en de SRT-poort controleren
 dashboard/bord.html       de pagina
 ```
 
@@ -181,6 +224,8 @@ beschadigt.
 ```bash
 bash tests/test-installer.sh     # hostscript met nep-pct/pveam: 6 scenario's
 python3 tests/test-dashboard.py  # het bord: opdrachtbouw, uploads, veilige paden
+python3 tests/test-streammanager.py  # de streammanager: config, API-paden en
+                                     # een test die faalt bij een externe CDN-link
 ```
 
 CI doet daar `bash -n`, shellcheck én een `py_compile` overheen, en haalt in een
@@ -191,9 +236,25 @@ pas bij de gebruiker dat de downloadlijst niet compleet is.
 
 De relay draait op MediaMTX. Dit zijn de projecten eromheen, als inspiratie en als alternatief; er is geen code van buiten overgenomen behalve de gebruikte bibliotheken.
 
-- [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) — de mediaserver onder deze relay (SRT, RTSP, WebRTC, RTMP).
+- [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) — de mediaserver onder deze relay (SRT, RTSP, WebRTC, RTMP). **MIT**.
 - [datarhei/restreamer](https://github.com/datarhei/restreamer) — compleet zelf-gehost streamingpakket met web-UI; het alternatief als je een kant-en-klare doos wilt.
-- [Haivision/srt](https://github.com/Haivision/srt) — de referentie-implementatie van SRT (libsrt) die hieronder ligt.
+- [Haivision/srt](https://github.com/Haivision/srt) — de referentie-implementatie van SRT (libsrt) die hieronder ligt. **MPL-2.0**.
+
+## Herkomst
+
+Deze relay bouwt op vrij beschikbare bouwstenen en vergelijkt zich met bestaande
+pakketten, zonder er iets van over te nemen:
+
+- **MediaMTX** ([bluenviron/mediamtx](https://github.com/bluenviron/mediamtx), MIT)
+  is de motor: de mediaserver die SRT, RTSP, WebRTC en RTMP in één binary doet.
+- **libsrt** ([Haivision/srt](https://github.com/Haivision/srt), MPL-2.0) is de
+  onderliggende SRT-implementatie — de protocolbibliotheek onder de relay.
+- **ffmpeg** (LGPL/GPL) is het rekenwerk voor beeld en geluid.
+- De **streammanager** (zie het hoofdstuk *Streammanager*) is **eigen code**. Het
+  idee is vergeleken met [datarhei/restreamer](https://github.com/datarhei/restreamer);
+  er is geen regel code, tekst of asset daaruit overgenomen.
+
+Verder is er geen code, tekst of asset van een ander project overgenomen.
 
 ## Rechten
 

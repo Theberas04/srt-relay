@@ -36,7 +36,9 @@ jobs:
           # moet de marker bevatten waar srt-relay.sh op controleert.
           for bestand in guest-setup.sh srt-relay.sh README.md \
                   hub/hub.py hub/tssplit.py hub/srtkanaal.py \
-                  dashboard/streams.py dashboard/uitzendbord.py dashboard/bord.html \
+                  dashboard/streams.py dashboard/uitzendbord.py \
+                  dashboard/streambeheer.py dashboard/bord.html \
+                  tests/test-streammanager.py \
                   docs/img/uitzendbord.png docs/img/kijkpagina-telefoon.png; do
             test -s "$bestand" || { echo "ontbreekt: $bestand"; exit 1; }
             echo "ok: $bestand"
@@ -53,6 +55,12 @@ jobs:
 
       - name: Scenario's doorlopen
         run: bash tests/test-installer.sh
+
+      - name: Streammanager en bord testen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 tests/test-streammanager.py
 
   fetch:
     name: One-liner haalt alles van GitHub

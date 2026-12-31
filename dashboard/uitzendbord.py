@@ -36,6 +36,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import streams  # noqa: E402
+import streambeheer  # noqa: E402
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 BORD_HTML = os.path.join(HIER, "bord.html")
@@ -95,6 +96,10 @@ CONFIG = {
     "relay": {"host": "127.0.0.1", "poort": 8890, "gebruiker": "tom",
               "wachtwoord": ""},
 }
+
+# De streammanager (streambeheer.py). Wordt in main() opgezet, als de
+# instellingen uit de env-bestanden bekend zijn.
+BEHEER: "streambeheer.StreamBeheer | None" = None
 
 
 def meld(regel: str) -> None:
@@ -676,6 +681,10 @@ class Bord(BaseHTTPRequestHandler):
             return self.stuur_json({"regels": regels, "nummer": nummer})
         if pad == "/api/streams":
             return self.stuur_json(relay_sporen(""))
+        if pad == "/api/beheer":
+            if BEHEER is None:
+                return self.stuur_fout(503, "de streammanager is niet gestart")
+            return self.stuur_json({"streams": BEHEER.alles()})
         if pad == "/api/peil":
             naam = (query.get("naam") or [""])[0]
             pad_bestand = medi_pad(naam)
@@ -748,6 +757,8 @@ class Bord(BaseHTTPRequestHandler):
                 os.remove(pad_bestand)
                 meld(f"verwijderd: {naam}")
                 return self.stuur_json({"ok": True})
+            if pad.startswith("/api/beheer/"):
+                return self.doe_beheer(pad)
         except Exception as fout:                          # noqa: BLE001
             return self.stuur_fout(400, str(fout))
         return self.stuur_fout(404, "onbekend pad")
@@ -779,6 +790,36 @@ class Bord(BaseHTTPRequestHandler):
         meld(f"geüpload: {naam} ({lengte / 1e6:.0f} MB)")
         self.stuur_json({"ok": True, "naam": naam})
 
+    # --- streambeheer ------------------------------------------------------
+    def doe_beheer(self, pad: str) -> None:
+        """De streammanager: streams toevoegen, starten, stoppen, weg, controleren."""
+        if BEHEER is None:
+            return self.stuur_fout(503, "de streammanager is niet gestart")
+        gegevens = self.lees_json() or {}
+        naam = gegevens.get("naam", "")
+        if pad == "/api/beheer/toevoegen":
+            stroom = BEHEER.voeg_toe(gegevens.get("naam"), gegevens.get("bron"),
+                                     gegevens.get("poort"))
+            meld(f"stream toegevoegd: {stroom['naam']} → {stroom['bron']}")
+            return self.stuur_json({"ok": True, "stream": stroom})
+        if pad == "/api/beheer/verwijder":
+            BEHEER.verwijder(naam)
+            meld(f"stream verwijderd: {veilige_naam(naam)}")
+            return self.stuur_json({"ok": True})
+        if pad == "/api/beheer/start":
+            stroom = BEHEER.start(naam)
+            meld(f"stream gestart: {stroom['naam']} → {stroom['srt_uitzenden']}")
+            return self.stuur_json({"ok": True, "stream": stroom})
+        if pad == "/api/beheer/stop":
+            BEHEER.stop(naam)
+            meld(f"stream gestopt: {veilige_naam(naam)}")
+            return self.stuur_json({"ok": True})
+        if pad == "/api/beheer/controleer":
+            uitkomst = BEHEER.controleer(naam)
+            meld(f"controle '{veilige_naam(naam)}': {uitkomst['tekst']}")
+            return self.stuur_json({"ok": True, "controle": uitkomst})
+        return self.stuur_fout(404, "onbekende beheeractie")
+
     # --- staat -------------------------------------------------------------
     def staat(self) -> dict:
         host = self.host_van_verzoek()
@@ -809,6 +850,7 @@ class Bord(BaseHTTPRequestHandler):
                 "gewijzigd": int(os.path.getmtime(werk_pad("lust.mp4")))}),
             "media_dir": CONFIG["media_dir"],
             "werk_dir": CONFIG["werk_dir"],
+            "beheer": (BEHEER.alles() if BEHEER else []),
             "adressen": {
                 "host": host,
                 # live MPEG-TS over HTTP: de link die in VLC meteen werkt
@@ -892,6 +934,10 @@ def main() -> None:
     if os.environ.get("SRT_PUB_HOST"):
         CONFIG["relay"]["host"] = os.environ["SRT_PUB_HOST"]
 
+    global BEHEER
+    BEHEER = streambeheer.StreamBeheer(CONFIG["werk_dir"], relay=CONFIG["relay"],
+                                      api=CONFIG["api"])
+
     os.makedirs(CONFIG["media_dir"], exist_ok=True)
     os.makedirs(CONFIG["werk_dir"], exist_ok=True)
     laad_instellingen()
@@ -916,6 +962,8 @@ def main() -> None:
         meld("gestopt")
     finally:
         stop_uitzending()
+        if BEHEER is not None:
+            BEHEER.sluit()
 
 
 if __name__ == "__main__":
