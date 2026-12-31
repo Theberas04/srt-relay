@@ -232,29 +232,25 @@ CI doet daar `bash -n`, shellcheck én een `py_compile` overheen, en haalt in ee
 aparte stap alle bestanden écht van `raw.githubusercontent.com` op — anders merk je
 pas bij de gebruiker dat de downloadlijst niet compleet is.
 
-## Gerelateerde projecten
+## Herkomst van onderdelen
 
-De relay draait op MediaMTX. Dit zijn de projecten eromheen, als inspiratie en als alternatief; er is geen code van buiten overgenomen behalve de gebruikte bibliotheken.
+Dit is eigen werk van Werdens Media: de relay en de streammanager (zie het
+hoofdstuk *Streammanager*) zijn hier geschreven. Er is geen code, tekst of asset
+uit andere projecten overgenomen; de relay bouwt wel op vrij beschikbare
+bouwstenen.
 
-- [bluenviron/mediamtx](https://github.com/bluenviron/mediamtx) — de mediaserver onder deze relay (SRT, RTSP, WebRTC, RTMP). **MIT**.
-- [datarhei/restreamer](https://github.com/datarhei/restreamer) — compleet zelf-gehost streamingpakket met web-UI; het alternatief als je een kant-en-klare doos wilt.
-- [Haivision/srt](https://github.com/Haivision/srt) — de referentie-implementatie van SRT (libsrt) die hieronder ligt. **MPL-2.0**.
-
-## Herkomst
-
-Deze relay bouwt op vrij beschikbare bouwstenen en vergelijkt zich met bestaande
-pakketten, zonder er iets van over te nemen:
-
+Gebruikte motor en bibliotheek:
 - **MediaMTX** ([bluenviron/mediamtx](https://github.com/bluenviron/mediamtx), MIT)
   is de motor: de mediaserver die SRT, RTSP, WebRTC en RTMP in één binary doet.
 - **libsrt** ([Haivision/srt](https://github.com/Haivision/srt), MPL-2.0) is de
   onderliggende SRT-implementatie — de protocolbibliotheek onder de relay.
 - **ffmpeg** (LGPL/GPL) is het rekenwerk voor beeld en geluid.
-- De **streammanager** (zie het hoofdstuk *Streammanager*) is **eigen code**. Het
-  idee is vergeleken met [datarhei/restreamer](https://github.com/datarhei/restreamer);
-  er is geen regel code, tekst of asset daaruit overgenomen.
 
-Verder is er geen code, tekst of asset van een ander project overgenomen.
+Genoemd ter vergelijking (niet overgenomen): bluenviron/mediamtx (MIT), Haivision/srt (MPL-2.0), datarhei/restreamer.
+
+Onderstaande projecten zijn alleen ter vergelijking bekeken en zijn geen overgenomen werk:
+
+- [datarhei/restreamer](https://github.com/datarhei/restreamer) — compleet zelf-gehost streamingpakket met web-UI; het alternatief als je een kant-en-klare doos wilt.
 
 ## Rechten
 
